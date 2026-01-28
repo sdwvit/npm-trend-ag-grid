@@ -1,0 +1,15 @@
+{
+  "name": "npm-trend-ag-grid",
+  "version": "1.0.0",
+  "description": "Playwright kiosk for npmtrends AG Grid vs AG Charts",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node npmtrends-rotate.js",
+    "start:kiosk": "KIOSK=1 node npmtrends-rotate.js",
+    "install-browsers": "playwright install --with-deps"
+  },
+  "devDependencies": {
+    "playwright": "^1.42.1"
+  }
+}
