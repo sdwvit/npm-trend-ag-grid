@@ -10,66 +10,47 @@ const { chromium } = require("playwright");
 
 const URL = "https://npmtrends.com/ag-grid-enterprise";
 
-const RANGE_LABELS = ["1m", "3m", "6m", "1y", "2y", "5y"];
 const SWITCH_EVERY_MS = 10_000;
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 const HEADLESS = process.env.HEADLESS === "1";
 const VERIFY_ONCE = process.env.VERIFY_ONCE === "1";
 
 async function clickRange(page, label) {
-  const btn = page.getByRole("button", { name: new RegExp(`^${label}$`, "i") });
-  if (await btn.count()) {
-    await btn.first().click();
-    return true;
-  }
+  const select = page.locator("select.chart-heading-select");
+  await select.waitFor({ state: "visible", timeout: 10_000 });
+  await select.selectOption({ label });
+  return true;
+}
 
-  const link = page.getByRole("link", { name: new RegExp(`^${label}$`, "i") });
-  if (await link.count()) {
-    await link.first().click();
-    return true;
-  }
-
-  const text = page.locator(`text=/^${label}$/i`);
-  if (await text.count()) {
-    await text.first().click();
-    return true;
-  }
-
-  return false;
+async function getRangeLabels(page) {
+  const select = page.locator("select.chart-heading-select");
+  await select.waitFor({ state: "visible", timeout: 10_000 });
+  const labels = await select.locator("option").evaluateAll((options) =>
+    options
+      .map((option) => (option.textContent || "").trim())
+      .filter((label) => label.length > 0),
+  );
+  return [...new Set(labels)];
 }
 
 async function addPackage(page, name) {
   const input = page.locator("input#search_form_input");
   await input.waitFor({ state: "visible", timeout: 10_000 });
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const box = await input.boundingBox();
-    if (box) {
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
-        force: true,
-      });
-    } else {
-      await input.click({ force: true });
-    }
-    await input.evaluate((el) => el.focus());
-    const focused = await page.evaluate(
-      () =>
-        document.activeElement &&
-        document.activeElement.id === "search_form_input",
-    );
-    if (focused) {
-      break;
-    }
-
-    await page.waitForTimeout(250);
-  }
-
-  await page.keyboard.press(
-    process.platform === "darwin" ? "Meta+A" : "Control+A",
-  );
+  await input.click();
+  await page.waitForTimeout(250);
   await page.keyboard.type(name, { delay: 60 });
-  await page.waitForTimeout(500);
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const exactOption = page.getByRole("option", {
+    name: new RegExp(`^${name}$`, "i"),
+  });
+  try {
+    await exactOption.first().waitFor({ state: "visible", timeout: 5_000 });
+    await exactOption.first().click();
+  } catch {
+    const exactText = page.locator(`text=/^${name}$/i`);
+    await exactText.first().waitFor({ state: "visible", timeout: 5_000 });
+    await exactText.first().click();
+  }
   await page
     .waitForURL(
       /ag-grid-(enterprise|community).*ag-grid-(enterprise|community)/i,
@@ -101,21 +82,27 @@ async function run() {
     return;
   }
 
+  let rangeLabels = await getRangeLabels(page);
   let index = 0;
   let lastRefresh = Date.now();
 
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    const label = RANGE_LABELS[index % RANGE_LABELS.length];
-    const clicked = await clickRange(page, label);
-    if (!clicked) {
-      console.warn(`Could not find range control for "${label}".`);
+    if (!rangeLabels.length) {
+      console.warn("No range labels found for chart controls.");
+    } else {
+      const label = rangeLabels[index % rangeLabels.length];
+      const clicked = await clickRange(page, label);
+      if (!clicked) {
+        console.warn(`Could not find range control for "${label}".`);
+      }
     }
 
     index += 1;
 
     if (Date.now() - lastRefresh >= REFRESH_EVERY_MS) {
       await page.reload({ waitUntil: "networkidle" });
+      rangeLabels = await getRangeLabels(page);
       lastRefresh = Date.now();
     }
 
