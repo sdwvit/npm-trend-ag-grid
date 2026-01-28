@@ -17,3 +17,6 @@ yarn-error.log*
 # IDE
 .idea/
 *.iml
+
+# Prettier
+/.prettierignore

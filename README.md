@@ -5,20 +5,26 @@ Playwright kiosk that cycles npmtrends ranges for AG Grid vs AG Charts.
 ## Setup
 
 ```bash
-npm install
-npm run install-browsers
+pnpm install
+pnpm run install-browsers
 ```
 
 ## Run
 
 ```bash
-npm run start
+pnpm run start
 ```
 
 Fullscreen kiosk:
 
 ```bash
-npm run start:kiosk
+pnpm run start:kiosk
+```
+
+Headless one-shot verification:
+
+```bash
+pnpm run verify
 ```
 
 ## Notes
